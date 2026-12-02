@@ -1,16 +1,10 @@
-# Real data example: primary biliary cirrhosis, repeated laboratory measurements (pbcseq, R package survival)
-# Response: log(bilirubin); random intercept and random slope on time (q = 2)
-# Baseline covariates (treatment, age, sex) and the fixed time effect are removed by the projection (Remark 1),
-# so the candidate covariates are the time-varying laboratory and clinical measurements and their pairwise interactions
 
-# libraries
 library(glmnet)
 library(lmmlasso)
 library(splmm)
 library(survival)   # pbcseq data
 
 # functions
-# SVD transform (Section 2): U_i2' Z_i = 0, Ytil_i = U_i2' Y_i, Xtil_i = U_i2' X_i
 svd_transform <- function(y_list, X_list, Z_list) {
   yt <- Xt <- grp <- U2 <- list()
   for (i in seq_along(y_list)) {
@@ -30,10 +24,6 @@ info_crit <- function(wrss, df, n_eff, p, ebic) {
   n_eff * log(wrss / n_eff) + df * log(n_eff) + ebic * 2 * df * log(p)
 }
 
-# Weighted adaptive lasso, eq. (3.2):
-# argmin (y - X b)' Phi (y - X b) + lambda * sum_k w_k |b_k|
-# solved as a plain lasso on Xs = Phi^(1/2) X diag(1/w), ys = Phi^(1/2) y, then b = gamma / w
-# w_k = Inf means the covariate is excluded; lambda is chosen by info_crit on the glmnet path
 wlasso <- function(X, y, phi, w, ebic) {
   n_eff <- nrow(X); p <- ncol(X)
   b <- rep(0, p)
@@ -60,13 +50,13 @@ wlasso <- function(X, y, phi, w, ebic) {
   b
 }
 
-# pilot estimator (Step 1(i)): OLS if p < N tilde, lasso otherwise
+
 pilot_fit <- function(X, y, ebic) {
   if (ncol(X) < nrow(X)) return(drop(qr.coef(qr(X), y)))
   wlasso(X, y, rep(1, nrow(X)), rep(1, ncol(X)), ebic)
 }
 
-# subject-level weights (Steps 1(ii) and 3): phi_ij = 1 / (mean_j res_ij^2 + gamma)
+# subject-level weights
 subject_weights <- function(res, grp, gamma) {
   s2 <- tapply(drop(res)^2, grp, mean)
   as.numeric(1 / (s2[as.character(grp)] + gamma))
@@ -124,7 +114,6 @@ fit_lmmlasso_rd <- function(y, X, Z, grp, n_grid) {
 fit_splmm_rd <- function(y, X, Z, grp, n_grid, lam2 = 0.1) {
   N <- length(y); p <- ncol(X); q <- ncol(Z); ebic <- p >= N
   lmax <- max(abs(crossprod(scale(X), y - mean(y)))) / var(y)
-  # Important: splmm multiplies lam1 by the number of subjects, so the grid is divided by it
   lams <- lmax * exp(seq(0, log(0.01), length.out = n_grid)) / nlevels(factor(grp))
   best <- Inf; b <- rep(0, p); worse <- 0
   for (lam in lams) {
@@ -220,8 +209,8 @@ d <- d[complete.cases(d[, need]), need]       # Important: rows with missing val
 d <- d[order(d$id, d$time), ]
 cat("complete rows:", nrow(d), "| patients:", length(unique(d$id)), "\n")
 
-# design: main effects standardized BEFORE the products (avoids main effect / interaction collinearity),
-# then all pairwise interactions, then all columns standardized
+# design: main effects standardized BEFORE the products
+
 d[main_vars] <- scale(d[main_vars])
 form <- as.formula(paste("~ (", paste(main_vars, collapse = " + "), ")^2 - 1"))
 X <- scale(model.matrix(form, data = d))
@@ -235,7 +224,7 @@ Z_list <- lapply(split(d$time, grp), function(tt) cbind(1, tt))
 tr <- svd_transform(y_list, X_list, Z_list)
 m_i <- sapply(y_list, length)
 cat("patients with m_i <= 2 (no transformed observation):", sum(m_i <= 2), "of", length(m_i), "\n")
-# Important: covariates that are constant (or linear in time) within every patient become zero columns
+
 keep <- which(colSums(tr$X^2) > 1e-8)
 cat("covariates:", ncol(X), "| removed by the projection:", ncol(X) - length(keep), "| N tilde:", nrow(tr$X), "\n")
 X <- X[, keep, drop = FALSE]; tr$X <- tr$X[, keep, drop = FALSE]
@@ -276,7 +265,6 @@ if (length(show) > 0) {
   print(round(cbind(est, freq_WLS = freq$wls[show], freq_SVD = freq$svd[show]), 3))
 }
 
-# outputs for the paper tables and figures (da2_pbc_figures.R)
 write.csv(data.frame(covariate = vars, sapply(res, function(r) r$b), freq_wls = freq$wls, freq_svd = freq$svd),
           file.path(out_dir, "pbc_all_coefficients.csv"), row.names = FALSE)
 write.csv(summ, file.path(out_dir, "pbc_methods.csv"), row.names = FALSE)
