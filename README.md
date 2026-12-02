@@ -2,7 +2,7 @@
 
 R code for the paper
 
-Aydın, D. and Yılmaz, E. Estimation of high-dimensional linear mixed-effects models via singular value decomposition and weighted adaptive penalization.
+Estimation of high-dimensional linear mixed-effects models via singular value decomposition and weighted adaptive penalization.
 
 The method removes the random effects with a projection obtained from the SVD of the random-effects design matrix, and then estimates the fixed effects by an adaptive LASSO with subject-level weights (WLS-ALASSO). The scripts reproduce the simulation study (Section 5) and the PBC example (Section 6), together with the tables and figures of the paper and the Supplementary Material.
 
