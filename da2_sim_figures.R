@@ -1,6 +1,4 @@
-# Paper tables and figures from the saved simulation results (no new simulation)
-# Input: sim_output/sim_summary.csv and sim_output/sim_results_raw.csv (from da2_simulation.R)
-# Output: sim_output/paper/ (tables tab_*.tex, figures fig_*.pdf)
+
 
 # parameters
 in_dir <- "sim_output"
@@ -47,7 +45,7 @@ write_tex_table <- function(df, file, caption, label) {
   writeLines(c(lines, "\\bottomrule", "\\end{tabular}", "\\end{table}"), file)
 }
 
-# tables 1 and 2: heteroskedasticity settings, one per size (MSE with 4 decimals, oracle without selection columns)
+# tables 1 and 2
 scen_label <- function(d) paste0(ifelse(d$cor == "AR", "AR(1)", "CS"), ", $\\kappa=", d$kappa, "$")
 for (s in sizes) {
   d <- summ[summ$size == s & summ$scen == "het", ]
@@ -65,7 +63,7 @@ for (s in sizes) {
   write_tex_table(tab, file.path(out_dir, sprintf("tab_%s_het.tex", s)), cap, sprintf("tab:%s_het", s))
 }
 
-# table 3: additional settings (AR(1), kappa = 0.8), both sizes side by side: MSE (SD) and model size
+# table 3: additional settings (AR(1), kappa = 0.8), 
 mis_lab <- c(within = "Within-subject het.", bxcorr = "$\\mathbf{b}_i$ correlated with $\\mathbf{X}_i$",
              nonnormal = "Non-normal $\\mathbf{b}_i$, $t_3$ errors")
 d1 <- summ[summ$size == "D1" & summ$scen != "het", ]
@@ -149,7 +147,7 @@ figS1 <- function() {
   }
 }
 
-# save every figure as PDF (for LaTeX) and PNG at 300 dpi (for Word)
+# save every figure
 save_fig <- function(name, fun, w, h) {
   pdf(file.path(out_dir, paste0(name, ".pdf")), width = w, height = h); fun(); dev.off()
   png(file.path(out_dir, paste0(name, ".png")), width = w, height = h, units = "in", res = 300); fun(); dev.off()
@@ -159,7 +157,7 @@ save_fig("fig3_mse_misspec", fig2, 7, 3.4)
 save_fig("fig2_false_pos", fig3, 7, 3.4)
 save_fig("figS1_box_mse", figS1, 7, 3.2)
 
-# console summary
+
 cat("Saved in", normalizePath(out_dir), "\n")
 print(list.files(out_dir))
 cat("\nMSE ratio to WLS-ALASSO (AR, kappa = 0.8):\n")
