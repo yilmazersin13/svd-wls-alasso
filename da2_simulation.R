@@ -1,7 +1,5 @@
-# Simulation study for SVD random-effects elimination + WLS-ALASSO (Aydin and Yilmaz)
-# Design adapted from Li et al. (2018), Examples 5.1 to 5.4: random intercept and random slope on time
-# Outputs (in out_dir): sim_results_raw.csv, sim_summary.csv, LaTeX tables, PDF figures
-
+# Simulation study for SVD random-effects elimination + WLS-ALASSO 
+# Design adapted from Li et al. (2018), 
 # libraries
 library(glmnet)     # lasso solver used inside the WLS-ALASSO steps
 library(MASS)       # mvrnorm
@@ -18,7 +16,6 @@ make_sigma_x <- function(p, rho, cor_type) {
 }
 
 # one longitudinal data set
-# y_ij = 1 + t_j + x_ij' beta + b_i0 + b_i1 t_j + e_ij, x_ij = u_i + e_ij (30% of the variance between subjects)
 gen_data <- function(n, m, p, rho, cor_type, kappa, scen, beta, Sigma_b) {
   Sx <- make_sigma_x(p, rho, cor_type)
   tt <- (0:(m - 1)) / (m - 1)
@@ -32,7 +29,6 @@ gen_data <- function(n, m, p, rho, cor_type, kappa, scen, beta, Sigma_b) {
     } else {
       b <- mvrnorm(1, c(0, 0), Sigma_b)
     }
-    # Important: b_i0 depends on the subject means of x1 (active) and x20 (inactive)
     if (scen == "bxcorr") b[1] <- b[1] + 0.8 * (u[1] + u[20]) / sqrt(2 * 0.3)
     if (scen == "within") {
       sig <- exp(kappa * (2 * tt - 1))
@@ -46,12 +42,12 @@ gen_data <- function(n, m, p, rho, cor_type, kappa, scen, beta, Sigma_b) {
   list(y = y_list, X = X_list, Z = Z_list, sig = sig_list)
 }
 
-# SVD transform (Section 2): U_i2' Z_i = 0, Ytil_i = U_i2' Y_i, Xtil_i = U_i2' X_i
+# SVD transform 
 svd_transform <- function(y_list, X_list, Z_list) {
   yt <- Xt <- grp <- U2 <- list()
   for (i in seq_along(y_list)) {
     Zi <- Z_list[[i]]; mi <- nrow(Zi); q <- ncol(Zi)
-    if (mi <= q) next   # subject gives no transformed observation
+    if (mi <= q) next   
     U <- svd(Zi, nu = mi)$u
     U2[[i]] <- U[, (q + 1):mi, drop = FALSE]
     yt[[i]] <- drop(t(U2[[i]]) %*% y_list[[i]])
@@ -67,9 +63,6 @@ info_crit <- function(wrss, df, n_eff, p, ebic) {
 }
 
 # Weighted adaptive lasso, eq. (3.2):
-# argmin (y - X b)' Phi (y - X b) + lambda * sum_k w_k |b_k|
-# solved as a plain lasso on Xs = Phi^(1/2) X diag(1/w), ys = Phi^(1/2) y, then b = gamma / w
-# w_k = Inf means the covariate is excluded; lambda is chosen by info_crit on the glmnet path
 wlasso <- function(X, y, phi, w, ebic) {
   n_eff <- nrow(X); p <- ncol(X)
   b <- rep(0, p)
@@ -96,13 +89,13 @@ wlasso <- function(X, y, phi, w, ebic) {
   b
 }
 
-# pilot estimator (Step 1(i)): OLS if p < N tilde, lasso otherwise
+# pilot estimator 
 pilot_fit <- function(X, y, ebic) {
   if (ncol(X) < nrow(X)) return(drop(qr.coef(qr(X), y)))
   wlasso(X, y, rep(1, nrow(X)), rep(1, ncol(X)), ebic)
 }
 
-# subject-level weights (Steps 1(ii) and 3): phi_ij = 1 / (mean_j res_ij^2 + gamma)
+# subject-level weights 
 subject_weights <- function(res, grp, gamma) {
   s2 <- tapply(drop(res)^2, grp, mean)
   as.numeric(1 / (s2[as.character(grp)] + gamma))
@@ -137,7 +130,7 @@ svd_alasso <- function(X, y, nu = 2) {
   wlasso(X, y, rep(1, nrow(X)), abs(b0)^(-nu), ebic)
 }
 
-# oracle: GLS on the transformed data, true support, true Var(e_i tilde) = U2' diag(sig_i^2) U2
+# oracle: GLS on the transformed data, true support
 oracle_transformed <- function(tr, dat, A) {
   p <- ncol(tr$X); XtX <- 0; Xty <- 0
   for (i in seq_along(tr$U2)) {
@@ -181,7 +174,6 @@ fit_splmm <- function(dat, n_grid, lam2 = 0.1) {
   N <- length(y); p <- ncol(X); ebic <- p >= N
   Xs <- scale(X); yr <- y - mean(y)
   lmax <- max(abs(crossprod(Xs, yr))) / var(y)
-  # Important: splmm multiplies lam1 by the number of subjects, so the grid is divided by it
   lams <- lmax * exp(seq(0, log(0.01), length.out = n_grid)) / nlevels(grp)
   best <- Inf; b <- rep(0, p); worse <- 0
   for (lam in lams) {
@@ -199,7 +191,6 @@ fit_splmm <- function(dat, n_grid, lam2 = 0.1) {
 }
 
 # 95% coverage for WLS-ALASSO: WLS refit on the selected set, cluster-robust sandwich
-# V = (X_S' Phi X_S)^-1 [sum_i X_iS' Phi_i r_i r_i' Phi_i X_iS] (X_S' Phi X_S)^-1
 coverage_wlsa <- function(tr, fit, beta) {
   S <- which(fit$beta != 0); A <- which(beta != 0)
   cover <- rep(NA, length(A))
@@ -262,7 +253,7 @@ one_rep <- function(r, cell, pars) {
   out
 }
 
-# LaTeX table (booktabs style) from a data frame of already formatted columns
+
 write_tex_table <- function(df, file, caption, label) {
   cols <- paste(rep("l", ncol(df)), collapse = "")
   lines <- c("\\begin{table}[ht]", "\\centering", "\\small",
@@ -275,9 +266,9 @@ write_tex_table <- function(df, file, caption, label) {
 }
 
 # parameters
-pilot <- FALSE                 # Important: TRUE = timing run (2 cells, 3 replications); set FALSE for the full study
-R_full <- 200                # replications for WLS-ALASSO, SVD-ALASSO and the oracle
-R_comp_full <- 30            # replications for lmmlasso and splmm (much slower)
+pilot <- FALSE                
+R_full <- 200               
+R_comp_full <- 30           
 R <- if (pilot) 3 else R_full
 R_comp <- if (pilot) 3 else R_comp_full
 n_cores <- max(1, detectCores() - 1)
@@ -286,7 +277,7 @@ dir.create(out_dir, showWarnings = FALSE)
 
 pars <- list(
   seed = 2026,
-  gamma = 0.01,                                          # offset in the weights
+  gamma = 0.01,                                          
   Sigma_b = 0.64 * matrix(c(1, 0.5, 0.5, 1), 2, 2),      # random intercept and slope
   beta = function(p) { b <- rep(0, p); b[c(1, 2, 5, 10)] <- c(3, 1.5, 2, 2); b },   # as in Li et al. (2018)
   run_competitors = TRUE,
@@ -337,7 +328,6 @@ if (pilot) {
   cat(sprintf("\nProjected time of the full run on %d cores: about %.1f hours\n", n_cores, hours))
 }
 
-# summarize: failed replications are reported and discarded (not replaced)
 methods <- c("WLS-ALASSO", "SVD-ALASSO", "lmmlasso", "splmm", "Oracle-T")
 methods <- methods[methods %in% raw$method]
 summ <- do.call(rbind, lapply(split(raw, list(raw$cell, raw$method), drop = TRUE), function(d) {
@@ -356,8 +346,8 @@ cat("\nSummary:\n")
 print(summ[, c("cell", "size", "cor", "scen", "kappa", "method", "MSE", "MSE_sd", "TPR", "Spec", "Size", "Time", "Cover")],
       digits = 3, row.names = FALSE)
 
-if (!pilot) {   # tables and figures need all cells
-  # tables: one per size and design block; oracles have no selection columns
+if (!pilot) {   
+ 
   scen_label <- function(d) ifelse(d$scen == "het", paste0(d$cor, ", $\\kappa=", d$kappa, "$"),
                             c(within = "within-subject het.", bxcorr = "$b_i$ correlated with $X_i$",
                               nonnormal = "non-normal $b_i$, $t_3$ errors")[d$scen])
@@ -379,7 +369,7 @@ if (!pilot) {   # tables and figures need all cells
     }
   }
 
-  # figure 1: MSE against heteroskedasticity strength (AR design), one panel per size
+  # figure 1: MSE against heteroskedasticity strength (AR design)
   pdf(file.path(out_dir, "fig_mse_kappa.pdf"), width = 7, height = 3.4)
   par(mfrow = c(1, 2), mar = c(4, 4, 1.5, 0.5), mgp = c(2.2, 0.7, 0))
   plot_methods <- methods
@@ -398,7 +388,7 @@ if (!pilot) {   # tables and figures need all cells
   legend("topleft", legend = plot_methods, pch = pch_m, lty = lty_m, bty = "n", cex = 0.6)
   dev.off()
 
-  # figure 2: MSE under the misspecification settings (log scale), one panel per size
+  # figure 2: MSE under the misspecification settings (log scale)
   pdf(file.path(out_dir, "fig_mse_misspec.pdf"), width = 7, height = 3.4)
   par(mfrow = c(1, 2), mar = c(6, 4, 1.5, 0.5), mgp = c(2.2, 0.7, 0))
   for (s in names(sizes)) {
