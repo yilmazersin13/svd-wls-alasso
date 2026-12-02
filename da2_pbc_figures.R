@@ -1,17 +1,13 @@
-# Paper tables and figures for the PBC example (no new model fitting)
-# Input: pbc_output/ from da2_realdata_pbc.R, and survival::pbcseq for the data plot
-# Output: pbc_output/paper/ (tables tab_*.tex, figures as PDF and PNG)
 
-# libraries
 library(survival)
 
-# parameters
+
 in_dir <- "pbc_output"
 out_dir <- file.path(in_dir, "paper")
 dir.create(out_dir, showWarnings = FALSE)
 methods <- c("WLS-ALASSO", "SVD-ALASSO", "lmmlasso", "splmm")
 pch_m <- c(19, 2, 3, 4)
-n_traj <- 40                     # patients shown in the trajectory panel
+n_traj <- 40                    
 min_freq <- 0.5                  # covariates shown in Figure 5: selected by a method or WLS frequency >= min_freq
 seed <- 2026
 
